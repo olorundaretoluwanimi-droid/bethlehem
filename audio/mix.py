@@ -98,14 +98,15 @@ for name, a, b in spans:
             ch = ['Bm', 'G', 'Em', 'F#m'][i % 4]; bb, cc = CH[ch]; E(t, 'piano', low(bb)[:-1] + '2' if not bb.endswith('1') else bb, BAR * 1.3, .2, 0, .075)
     elif name == 'y2009':
         pad_bars(name, m0, b - .6, ['D', 'G', 'Bm', 'A'], vio=True); theme(m0 + BAR * 2, 'clarinet', v=.4, g=.13); theme(m0 + BAR * 6, 'horn', v=.38, g=.12, tr=-1)
-    elif name == 'roll':   # Bethlehem's own entry (r11) and the thank-you: the theme, fuller, with low brass
-        tb = LT['r11'] - .2
+    elif name == 'roll':   # one score for the whole roll call (user): piano and strings under the towns, low brass joins for Bethlehem and the thank-you
+        tb = a + 1.0; tbr = LT['r11'] - .2
         for t, i in bars_in(tb, b - 1.0):
             ch = ['D', 'G', 'Bm', 'A', 'D', 'G', 'A', 'D'][i % 8]; bb, cc = CH[ch]
-            E(t, 'tuba', low(bb), BAR + .2, .3, 0, .09, attack=.4); E(t, 'trombone', cc[0][:-1] + '3', BAR + .2, .26, -.1, .06, attack=.5)
+            if t >= tbr - BAR * .5: E(t, 'tuba', low(bb), BAR + .2, .3, 0, .09, attack=.4); E(t, 'trombone', cc[0][:-1] + '3', BAR + .2, .26, -.1, .06, attack=.5)
+            else: E(t, 'contrabass', low(bb), BAR + .2, .28, 0, .09, attack=.5)
             E(t, 'violas', cc[1], BAR + .3, .24, .1, .05, attack=1.0); E(t, 'violins', oc(cc[2], 1), BAR + .3, .2, .25, .04, attack=1.2)
             for k in range(4): E(t + k * BEAT, 'piano', cc[k % 3] if k != 3 else cc[1], BEAT * 1.3, .18, -.1 + .07 * k, .06)
-        theme(tb + BAR, 'horn', v=.44, g=.15, tr=-1); theme(tb + BAR * 4, 'trombone', v=.4, g=.12, tr=-1)
+        theme(tb + BAR, 'clarinet', v=.38, g=.12); theme(tbr, 'horn', v=.44, g=.15, tr=-1); theme(tbr + BAR * 3, 'trombone', v=.4, g=.12, tr=-1)
     elif name == 'next':   # a beat of silence, then one new low note; a low drone under the three years
         E(a + 1.2, 'tuba', 'C2', 5, .4, 0, .12); E(a + 1.2, 'timpani', 'C2', 3, .35, 0, .09)
         for t, i in bars_in(a + BAR + 1.2, s2c - .3): E(t, 'cellos', ['C2', 'Ab1', 'C2', 'G1'][i % 4], BAR + .3, .26, 0, .08, attack=.8)
@@ -136,7 +137,7 @@ for s in cards:   # fade into each stamp card
 # ── the roll call: two seconds of each episode's own music (its end-card music, no voice) as its town lights ──
 EPS = [('r02', 'kannapolis'), ('r03', 'newton'), ('r04', 'flint'), ('r05', 'sears'), ('r06', 'rochester'), ('r07', 'youngstown'), ('r08', 'kenosha'), ('r09', 'zenith'), ('r10', 'schenectady')]
 cb = np.zeros((N, 2), np.float32)
-for lid, ep in EPS:
+for lid, ep in []:
     fj = json.load(open(os.path.join(D, f'../{ep}/film.json'), encoding='utf-8')); e0 = next(s for s in fj['scenes'] if s['type'] == 'end')['t0']
     src = os.path.join(D, f'../{ep}/out/mix.wav')
     if not os.path.exists(src): src = os.path.join(D, f'../{ep}/out/soundtrack.m4a')
@@ -146,7 +147,7 @@ for lid, ep in EPS:
     y = y / (np.sqrt(np.mean(y ** 2)) + 1e-9) * REF * 1.1
     t0 = LT[lid] - .35; a_ = int(t0 * SR); cb[a_:a_ + n] += y[:max(0, min(n, N - a_))]
     print('callback', ep, 'from', round(e0 + 4.5, 1), 's')
-mus = mus + cb
+# (the per-episode music clips were removed at the user's request: one score for the roll call)
 
 fx = np.zeros((N, 2), np.float32)
 def metal_thud(v=1.0):   # the BETHLEHEM stamp: a low thud and a short ring of struck steel
