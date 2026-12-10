@@ -16,3 +16,6 @@ stills2/
 audio/tag_takes/
 audio/*.wav
 audio/master_old/
+short/vo/
+short/vo_raw/
+short/mix.wav

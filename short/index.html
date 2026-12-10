@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mill Town — special Short</title>
+<style>
+@font-face{font-family:Sans;src:url(fonts/sans400.woff2) format('woff2');font-weight:400}
+@font-face{font-family:Sans;src:url(fonts/sans500.woff2) format('woff2');font-weight:500}
+@font-face{font-family:Sans;src:url(fonts/sans700.woff2) format('woff2');font-weight:700}
+@font-face{font-family:Mono;src:url(fonts/mono400.woff2) format('woff2');font-weight:400}
+@font-face{font-family:Mono;src:url(fonts/mono600.woff2) format('woff2');font-weight:600}
+@font-face{font-family:SerifI;src:url(fonts/serifi.woff2) format('woff2');font-style:italic;font-weight:400}
+@font-face{font-family:RC;src:url(fonts/RobotoCondensed.ttf) format('truetype');font-weight:100 900}
+html,body{margin:0;background:#15110D;overflow:hidden}canvas{display:block}
+</style></head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const W = 1080, H = 1920, cv = document.getElementById('c'), x = cv.getContext('2d');
+const C = { bg: '#15110D', panel: '#221C16', line: '#3B3229', paper: '#EADFC6', ink: '#2A2118', ink2: '#5a4b3a', red: '#E5512F', cream: '#F1E7D3',
+            dim: '#AE9F86', faint: '#62564A', base: '#0e0a07', edge: '#C98A3A', kc: '#F2B61C' };
+let FILM = { scenes: [], subs: [], dur: 10 }, MAP = null, SIZES = {}, CLIPN = {}, SPECK, GRAIN = [], ERA = 'm', ERAN = 10, NOW = 0;
+const IM = {}, CLIP = {};
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), seg = (t, a, b) => clamp((t - a) / (b - a)), lerp = (a, b, k) => a + (b - a) * k;
+const eo = k => 1 - Math.pow(1 - k, 3), ei = k => k * k * k, eio = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const eback = k => { const c = 1.6; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+function rnd(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function load(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => { console.warn('missing', src); r(null); }; i.src = src; }); }
+const AT = (s, v) => v == null ? s.t0 + .4 : v < 0 ? s.t0 + (-v) * (s.vd || (s.t1 - s.t0)) : s.t0 + v;   // seconds after t0, or (negative) a fraction of the line
+const LK = (t, s) => seg(t, s.t0, s.t1);
+function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function makeSpeck() { const c = mk(512, 512), g = c.getContext('2d'), R = rnd(23); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(0,0,0,${R() * .9})`; g.beginPath(); g.arc(R() * 512, R() * 512, R() * 2.2, 0, 7); g.fill(); } return c; }
+function makeGrain() { for (let k = 0; k < 6; k++) { const c = mk(256, 256), g = c.getContext('2d'), d = g.createImageData(256, 256), R = rnd(100 + k);
+  for (let i = 0; i < d.data.length; i += 4) { const n = 128 + (R() + R() + R() + R() - 2) * 70; d.data[i] = d.data[i + 1] = d.data[i + 2] = n; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); GRAIN.push(g.createPattern(c, 'repeat')); } }
+
+// ── type ─────────────────────────────────────────────────────────────────────────────────────────────────
+function fontOf(o, size) {
+  const fam = o.f === 'Mono' ? 'Mono' : 'Sans', s = size || o.s || 30;
+  if (o.it) return `italic 400 ${s}px SerifI`;
+  let w = o.w || 400; w = fam === 'Mono' ? (w >= 500 ? 600 : 400) : (w >= 650 ? 700 : w >= 450 ? 500 : 400);
+  return `${w} ${s}px ${fam}`;
+}
+let REC = null;
+function txt(s, X, Y, o = {}) {
+  x.save(); x.globalAlpha *= o.a ?? 1; x.font = fontOf(o); x.fillStyle = o.c || C.cream;
+  x.textAlign = o.al || 'left'; x.textBaseline = o.bl || 'alphabetic'; if (o.ls) x.letterSpacing = o.ls + 'px';
+  if (o.sh) { x.shadowColor = o.sh; x.shadowBlur = o.sb ?? 10; }
+  x.fillText(s, X, Y); const m = x.measureText(s).width; x.restore();
+  if (o.id && REC && (o.a ?? 1) > .5) { const x0 = o.al === 'center' ? X - m / 2 : o.al === 'right' ? X - m : X; REC.push({ id: o.id, text: s, x0, y0: Y - (o.s || 30), x1: x0 + m, y1: Y }); }
+  return m;
+}
+function measure(s, o) { x.save(); x.font = fontOf(o); if (o.ls) x.letterSpacing = o.ls + 'px'; const m = x.measureText(s).width; x.restore(); return m; }
+function rr(X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
+function hair(a, b, c, d, col = C.line, lw = 1.5) { x.strokeStyle = col; x.lineWidth = lw; x.beginPath(); x.moveTo(a, b); x.lineTo(c, d); x.stroke(); }
+function shade(X, Y, w, h, a = .85) { x.save(); x.globalAlpha *= a; x.fillStyle = C.bg; x.fillRect(X, Y, w, h); x.restore(); }
+function drop(s, X, Y, t, t0, o = {}) {   // type that drops in letter by letter (ease-back) — Plex Sans bold
+  o = Object.assign({ w: 700 }, o); const fs = o.s || 90, al = o.al || 'left', st = o.st ?? .03, wd = measure(s, o); let cx = al === 'center' ? X - wd / 2 : al === 'right' ? X - wd : X;
+  x.save(); x.font = fontOf(o); if (o.ls) x.letterSpacing = o.ls + 'px'; x.fillStyle = o.c || C.cream; x.textBaseline = 'alphabetic';
+  if (o.sh) { x.shadowColor = o.sh; x.shadowBlur = 16; }
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i], cw = x.measureText(ch).width + (o.ls || 0), k = seg(t, t0 + i * st, t0 + i * st + .26);
+    if (k > 0) { const e = eback(k); x.save(); x.globalAlpha *= clamp(k * 3) * (o.a ?? 1); x.translate(cx + cw / 2, Y - fs * .5 * (1 - e)); x.fillText(ch, -cw / 2 + (o.ls || 0) / 2, 0); x.restore(); }
+    cx += cw;
+  }
+  x.restore(); const x0 = al === 'center' ? X - wd / 2 : al === 'right' ? X - wd : X;
+  if (o.id && REC && seg(t, t0 + s.length * st, t0 + s.length * st + .3) >= 1) REC.push({ id: o.id, text: s, x0, y0: Y - fs, x1: x0 + wd, y1: Y });
+  return wd;
+}
+function stamp(s, X, Y, t, t0, o = {}) {   // a red stamp for dates and numbers (Plex Mono), lands from 1.5× in 0.14 s
+  const k = seg(t, t0, t0 + .14); if (k <= 0) return; const fs = o.s || 96, sc = lerp(1.5, 1, eo(k)), wd = measure(s, { s: fs, f: 'Mono', w: 600 });
+  const c = mk(Math.ceil(wd + 60), Math.ceil(fs * 1.5)), g = c.getContext('2d');
+  g.font = `600 ${fs}px Mono`; g.fillStyle = o.c || C.red; g.textBaseline = 'middle'; g.fillText(s, 30, c.height / 2 + fs * .04);
+  if (o.box !== false) { g.strokeStyle = o.c || C.red; g.lineWidth = Math.max(2, fs * .05); g.strokeRect(10, 6, c.width - 20, c.height - 12); }
+  g.globalCompositeOperation = 'destination-out'; g.globalAlpha = .35; g.drawImage(SPECK, (o.seed || 0) * 37 % 200, 0, c.width, c.height, 0, 0, c.width, c.height);
+  x.save(); x.translate(X, Y); x.rotate((o.rot ?? -4) * Math.PI / 180); x.scale(sc, sc); x.globalAlpha *= k * (o.a ?? .95);
+  x.drawImage(c, -c.width / 2, -c.height / 2); x.restore();
+  if (o.id && REC) REC.push({ id: o.id, text: s, x0: X - wd / 2, y0: Y - fs / 2, x1: X + wd / 2, y1: Y + fs / 2 });
+}
+function typed(s, X, Y, t, t0, dur, o = {}) {   // Plex Mono typed with a block cursor
+  const fs = o.s || 40, k = seg(t, t0, t0 + dur); if (k <= 0) return; const n = Math.round(s.length * k), part = s.slice(0, n);
+  const w = txt(part, X, Y, { s: fs, f: 'Mono', w: o.w || 600, c: o.c || C.cream, al: o.al, ls: o.ls });
+  if (k < 1 && Math.floor(t * 4) % 2 === 0) { x.save(); x.fillStyle = o.c || C.cream; x.fillRect((o.al === 'center' ? X + w / 2 : X + w) + 4, Y - fs * .78, fs * .5, fs * .9); x.restore(); }
+  if (o.id && REC && k >= 1) REC.push({ id: o.id, text: s, x0: X, y0: Y - fs, x1: X + w, y1: Y });
+}
+const num = (v, d = 0) => v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+function paperCard(X, Y, w, h, t = 0) { x.fillStyle = C.paper; x.fillRect(X, Y, w, h); x.save(); x.globalAlpha = .1; x.globalCompositeOperation = 'multiply'; x.fillStyle = GRAIN[Math.floor(t * 30) % 6]; x.fillRect(X, Y, w, h); x.restore();
+  x.strokeStyle = '#c9bb9c'; x.lineWidth = 1; x.strokeRect(X + .5, Y + .5, w - 1, h - 1); }
+function srcTag(s, X, Y, a = 1, id) { if (!s) return; x.save(); x.globalAlpha *= a; x.fillStyle = C.cream; x.fillRect(X, Y - 12, 6, 13); txt(s, X + 14, Y, { s: 17, f: 'Mono', w: 600, ls: 1, c: C.cream, id }); x.restore(); }
+function capPill(s, X, Y, a = 1) {
+  const lines = String(s).split('\n').map(l => l.toUpperCase()), fs = 19, wd = Math.max(...lines.map(l => measure(l, { s: fs, f: 'Mono', w: 600, ls: 1 }))) + 36, ht = lines.length * 27 + 18;
+  x.save(); x.globalAlpha *= a; shade(X, Y - ht, wd, ht, .82); x.fillStyle = C.red; x.fillRect(X, Y - ht, 4, ht);
+  lines.forEach((l, i) => txt(l, X + 20, Y - ht + 30 + i * 27, { s: fs, f: 'Mono', w: 600, ls: 1, c: C.cream })); x.restore();
+}
+function ground() { x.fillStyle = C.bg; x.fillRect(0, 0, W, H); }
+
+// ── the archive layer: grade per era, grain, dust, gate weave, flicker ─────────────────────────────────────
+const ERAS = { m: { f: 'saturate(.9) contrast(1.04)', g: .07, d: 0, w: 0, fl: 0 }, s: { f: 'saturate(1.12) contrast(1.07) sepia(.12)', g: .11, d: .15, w: 0, fl: .01 },
+  c: { f: 'sepia(.34) saturate(.82) contrast(1.02) brightness(1.01)', g: .15, d: .35, w: .6, fl: .02 }, b: { f: 'grayscale(1) contrast(1.12) brightness(.96)', g: .2, d: .6, w: 1.1, fl: .035 },
+  a: { f: 'grayscale(1) sepia(.72) contrast(1.06) brightness(.95)', g: .24, d: .8, w: 1.5, fl: .055 }, line: { f: 'none', g: 0, d: 0, w: 0, fl: 0 } };
+const eraOf = n => n === 0 || n >= 8 ? 'm' : n >= 6 ? 's' : n >= 4 ? 'c' : n >= 2 ? 'b' : 'a';
+function weave() { const e = ERAS[ERA], f = Math.floor(NOW * 24); return [Math.sin(f * 1.7) * e.w, Math.cos(f * 2.3) * e.w * .7]; }
+function dust(X, Y, w, h, amt) {
+  if (amt <= 0) return; const R = rnd(Math.floor(NOW * 24) * 7 + 1); x.save(); x.beginPath(); x.rect(X, Y, w, h); x.clip();
+  const n = Math.floor(amt * 7 * (w * h) / 1.6e6); x.fillStyle = 'rgba(10,8,6,.75)';
+  for (let i = 0; i < n; i++) { const px = X + R() * w, py = Y + R() * h, r = .6 + R() * 2.2; x.beginPath(); x.ellipse(px, py, r, r * (.4 + R()), R() * 3, 0, 7); x.fill(); }
+  if (R() < amt * .5) { x.strokeStyle = `rgba(230,220,200,${.12 + R() * .15})`; x.lineWidth = 1; const sx = X + R() * w; x.beginPath(); x.moveTo(sx, Y); x.lineTo(sx + (R() - .5) * 8, Y + h); x.stroke(); }
+  x.restore();
+}
+function cover(img, X, Y, w, h, o = {}) {
+  if (!img) { x.fillStyle = '#000'; x.fillRect(X, Y, w, h); return; }
+  const e = ERAS[o.grade || ERA] || ERAS.m, [wx, wy] = o.still ? [0, 0] : weave();
+  const z = o.z || 1, s = Math.max(w / img.width, h / img.height) * z, sw = w / s, sh = h / s;
+  const sx = clamp((img.width - sw) * (o.fx ?? .5) + wx / s, 0, img.width - sw), sy = clamp((img.height - sh) * (o.fy ?? .5) + wy / s, 0, img.height - sh);
+  x.save(); x.fillStyle = '#000'; x.fillRect(X, Y, w, h); x.filter = e.f + (e.fl ? ` brightness(${1 + Math.sin(NOW * 53) * e.fl})` : '');
+  x.drawImage(img, sx, sy, sw, sh, X, Y, w, h); x.filter = 'none';
+  if (e.g) { x.globalCompositeOperation = 'overlay'; x.globalAlpha = e.g; x.fillStyle = GRAIN[Math.floor(NOW * 30) % 6]; x.fillRect(X, Y, w, h); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; }
+  const v = x.createRadialGradient(X + w / 2, Y + h / 2, Math.min(w, h) * .35, X + w / 2, Y + h / 2, Math.max(w, h) * .75);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${.18 + e.g})`); x.fillStyle = v; x.fillRect(X, Y, w, h);
+  x.restore(); dust(X, Y, w, h, e.d);
+}
+function plate(img, X, Y, w, h, o = {}) {   // a picture with hard edge, white flash on cut-in, caption pill
+  x.save(); x.globalAlpha *= o.a ?? 1; cover(img, X, Y, w, h, o);
+  if (o.flash > 0) { x.save(); x.globalAlpha *= o.flash * .85; x.fillStyle = '#fff'; x.fillRect(X, Y, w, h); x.restore(); }
+  x.strokeStyle = C.line; x.lineWidth = 1; x.strokeRect(X + .5, Y + .5, w - 1, h - 1);
+  if (o.cap) capPill(o.cap, X + 18, Y + h - 18, o.capA ?? 1);
+  x.restore();
+}
+const TINT = new Map();
+function tinted(img, col) { const k = img._n + col; if (TINT.has(k)) return TINT.get(k); const c = mk(img.width, img.height), g = c.getContext('2d');
+  g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); TINT.set(k, c); return c; }
+function inkArt(img, X, Y, w, o = {}) {   // a line drawing (patent, cutaway) as cream lines on the dark ground; o.reveal 0..1 draws it top to bottom
+  if (!img) return; const h = w * img.height / img.width, k = o.reveal ?? 1; if (k <= 0) return;
+  x.save(); x.globalAlpha *= o.a ?? 1; x.beginPath(); x.rect(X - 4, Y - 4, w + 8, (h + 8) * k); x.clip(); x.drawImage(tinted(img, o.col || '#E6D7B8'), X, Y, w, h); x.restore();
+  if (k > 0 && k < 1) { const yy = Y + h * k; const g = x.createLinearGradient(0, yy - 30, 0, yy + 4); g.addColorStop(0, 'rgba(229,81,47,0)'); g.addColorStop(1, 'rgba(229,81,47,.55)');
+    x.fillStyle = g; x.fillRect(X - 20, yy - 30, w + 40, 34); hair(X - 20, yy, X + w + 20, yy, C.red, 2); }
+  return h;
+}
+// ── Mill Town special Shorts (1080×1920): brand colours, v2 lettering, motion graphics. render(t) is deterministic. ──
+C.red = '#D63C34'; C.mill = '#B2221F'; C.paper2 = '#F2EDE3'; C.ink = '#161514';
+const BR = {}, cond = (s, w = 700) => `${w} ${s}px RC`;
+let BADGE = null, LOGO = null, SUBY = 1250;
+function wrap(s, fs, max) { const o = { s: fs, w: 500 }; if (measure(s, o) <= max) return [s]; const w = s.split(' '); let best = [s], bd = 1e9;
+  for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), d = Math.max(measure(a, o), measure(b, o)); if (d < bd) { bd = d; best = [a, b]; } } return best; }
+function subs(t) {   // captions: middle third, white with a dark halo
+  const s = FILM.subs.find(q => t >= q.t0 && t < q.t1); if (!s) return; const SY = SUBY, fs = 60, ls = wrap(s.text, fs, 960), k = eo(seg(t, s.t0, s.t0 + .12));
+  ls.forEach((l, i) => { const Y = SY - (ls.length - 1 - i) * 76 + (1 - k) * 12;
+    x.save(); x.globalAlpha = k; x.font = fontOf({ s: fs, w: 500 }); x.textAlign = 'center'; x.lineJoin = 'round'; x.lineWidth = 9; x.strokeStyle = 'rgba(0,0,0,.75)';
+    x.shadowColor = 'rgba(0,0,0,1)'; x.shadowBlur = 18; x.strokeText(l, W / 2, Y); x.shadowBlur = 0; x.fillStyle = '#FFFFFF'; x.fillText(l, W / 2, Y); x.restore();
+    if (REC) REC.push({ id: 'sub', text: l, x0: 60, y0: Y - fs, x1: 1020, y1: Y }); });
+}
+function subT(s, k) { const L = FILM.subs.filter(q => q.t0 >= s.t0 - .01 && q.t0 < s.t1); return (L[Math.min(k, L.length - 1)] || { t0: s.t0 }).t0; }
+function tag(s, a = .85) { if (!s) return; String(s).split('\n').forEach((l, i) => srcTag(l, 48, 150 + i * 28, a)); }
+function capBox(town, X, Y, a) {   // the place label: dark box, red bar, condensed bold
+  if (a <= 0) return; const fs = 50; x.save(); x.globalAlpha = a; x.font = cond(fs); x.letterSpacing = '1px';
+  const wd = x.measureText(town).width + 56, ht = 80; x.translate((1 - eo(a)) * -40, 0);
+  x.fillStyle = 'rgba(16,14,12,.88)'; x.fillRect(X, Y - ht, wd, ht); x.fillStyle = C.red; x.fillRect(X, Y - ht, 9, ht);
+  x.textBaseline = 'middle'; x.fillStyle = C.paper2; x.fillText(town, X + 32, Y - ht / 2 + 3); x.restore();
+  if (REC) REC.push({ id: 'place', text: town, x0: X, y0: Y - ht, x1: X + wd, y1: Y });
+}
+function bigWord(s, X, Y, fs, col, t, t0, al = 'center', a = 1) {
+  const k = seg(t, t0, t0 + .22); if (k <= 0) return; const sc = lerp(1.3, 1, eo(k));
+  x.save(); x.globalAlpha = clamp(k * 2) * a; x.font = cond(fs, 800); x.textBaseline = 'alphabetic'; x.textAlign = al;
+  x.translate(X, Y); x.scale(sc, sc); x.lineJoin = 'round'; x.shadowColor = 'rgba(0,0,0,.85)'; x.shadowBlur = 34; x.lineWidth = fs * .11; x.strokeStyle = '#0b0a09';
+  x.strokeText(s, 0, 0); x.shadowBlur = 0; x.fillStyle = col; x.fillText(s, 0, 0); const m = x.measureText(s).width; x.restore();
+  if (REC && a > .5) REC.push({ id: 'bw', text: s, x0: al === 'center' ? X - m / 2 : X, y0: Y - fs * .75, x1: al === 'center' ? X + m / 2 : X + m, y1: Y });
+}
+function blurBg(img, a = .55) {
+  if (!img) return; if (!BR[img._n]) { const c = mk(270, 480), g = c.getContext('2d'); g.filter = 'blur(9px) grayscale(1) sepia(.25)';
+    const s = Math.max(270 / img.width, 480 / img.height) * 1.15; g.drawImage(img, (270 - img.width * s) / 2, (480 - img.height * s) / 2, img.width * s, img.height * s); BR[img._n] = c; }
+  x.drawImage(BR[img._n], 0, 0, W, H); shade(0, 0, W, H, a);
+}
+// a picture: big scans fill the frame (vertical crop around the people); small ones run full width on their own blurred enlargement
+function pic(p, t, t0, t1) {
+  const img = IM[p.img]; if (!img) return; const k = eio(seg(t, t0, t1 + .5)), z = lerp(p.z?.[0] ?? 1.0, p.z?.[1] ?? 1.08, k);
+  if ((img.width >= 1700 || p.full) && !p.fit) { cover(img, 0, 0, W, H, { z, fx: p.fx, fy: p.fy, grade: p.grade || 'b' }); const g = x.createLinearGradient(0, 0, 0, 420); g.addColorStop(0, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, 420); return; }
+  blurBg(img, .5); const h = W * img.height / img.width, Y = 930 - h / 2;
+  x.save(); x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 50; x.fillStyle = '#000'; x.fillRect(0, Y, W, h); x.restore();
+  cover(img, 0, Y, W, h, { z: z * 1.02, fx: p.fx, fy: p.fy, grade: p.grade || 'b' }); hair(0, Y, W, Y, 'rgba(234,223,198,.35)', 2); hair(0, Y + h, W, Y + h, 'rgba(234,223,198,.35)', 2);
+}
+function flash(t, at, d = .12) { const f = 1 - seg(t, at, at + d); if (f > 0 && f < 1) { x.save(); x.globalAlpha = f * .55; x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.restore(); } }
+
+function bigLines(s, t, t0, a = 1) {   // the hook's words: one or more lines, red, centred
+  const L = String(s.big).split('\n'), fs = s.bs || 210, Y0 = (s.date ? 610 : 560) - (L.length - 1) * fs * .5;
+  L.forEach((l, i) => bigWord(l, W / 2, Y0 + i * fs * 1.0, fs, C.red, t, t0 + i * .25, 'center', a));
+}
+function band(t, a0, Y, h, k = .55) { x.save(); x.globalAlpha = seg(t, a0 - .2, a0); shade(0, Y, W, h, k); x.restore(); }
+const PIX = {};
+function pixelsOf(img, n, fy) { const k = img._n + n; if (PIX[k]) return PIX[k]; const c = mk(n, n), g = c.getContext('2d'); g.filter = 'grayscale(1) contrast(1.4)';
+  const sw = Math.min(img.width, img.height), sy = clamp((img.height - sw) * (fy ?? .3), 0, img.height - sw); g.drawImage(img, (img.width - sw) / 2, sy, sw, sw, 0, 0, n, n);
+  const d = g.getImageData(0, 0, n, n); for (let i = 0; i < d.data.length; i += 4) { const v = Math.round(d.data[i] / 255 * 4) / 4 * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; } g.putImageData(d, 0, 0); return PIX[k] = c; }
+// ── scenes ──
+function sHook(t, s) {   // first two seconds: date stamp, then the anniversary number in red
+  pic(s, t, 0, s.t1); shade(0, 0, W, H, .25 * (1 - seg(t, 1.8, 2.3)));
+  if (s.date) stamp(s.date, W / 2, 330, t, .15, { s: 86, rot: -4, id: 'date' });
+  bigLines(s, t, s.date ? .85 : .2);
+  tag(s.tag, .8 * seg(t, .3, .8));
+  const f = 1 - seg(t, 0, .25); if (f > 0) shade(0, 0, W, H, f);
+}
+function sPhoto(t, s) {
+  const sp = s.split, two = sp && t >= sp.at, p = two ? sp : s; pic(p, t, two ? sp.at : s.t0, two ? s.t1 : (sp ? sp.at : s.t1));
+  if (s.t0 > 2.1) flash(t, s.t0); if (two) flash(t, sp.at);
+  const pv = FILM.scenes[FILM.scenes.indexOf(s) - 1];   // the hook's number rides over the first cut and leaves
+  if (pv && pv.type === 'hook') { const a = 1 - seg(t, s.t0 + .2, s.t0 + .6); if (a > 0) { if (pv.date) stamp(pv.date, W / 2, 330, t, 0, { s: 86, rot: -4, a: .95 * a }); bigLines(pv, t, 0, a); } }
+  if (s.place) capBox(s.place, 48, 1500, seg(t, s.t0 + .5, s.t0 + .9));
+  if (s.date) stamp(s.date, W / 2, 400, t, s.t0 + .5, { s: 82, rot: -3, seed: 3, id: 'date' });
+  if (s.mg) MG[s.mg](t, s);
+  tag(p.tag, .85 * seg(t, s.t0 + .2, s.t0 + .6));
+}
+const MG = {
+  count(t, s) {   // a number that counts up as the line lands
+    const a0 = subT(s, s.ci || 0) + .2, k = seg(t, a0, a0 + 1.3); if (t < a0 - .2) return; band(t, a0, 250, 520);
+    const v = Math.round(s.n * eo(k)), str = num(v) + (s.plus && k >= 1 ? '+' : ''); bigWord(str, W / 2, 560, s.n > 999 ? 200 : 250, C.red, t, a0);
+    txt(s.unit, W / 2, 680, { s: 46, f: 'Mono', w: 600, ls: 8, al: 'center', c: C.paper2, a: seg(t, a0 + .3, a0 + .7), id: 'unit' });
+  },
+  pixels(t, s) {   // a 100 × 100 picture, filled in line by line, the way the 1975 camera recorded it
+    const a0 = s.t0 + .2, a1 = s.t0 + s.vd + .1, k = seg(t, a0, a1), n = 100, cs = 8, X = 140, Y = 230, rows = Math.floor(n * k);
+    shade(0, 0, W, H, .86 * seg(t, s.t0, s.t0 + .3)); const P = pixelsOf(IM[s.img], n, .3);
+    x.save(); x.imageSmoothingEnabled = false; if (rows > 0) x.drawImage(P, 0, 0, n, rows, X, Y, n * cs, rows * cs); x.restore();
+    x.strokeStyle = 'rgba(242,237,227,.35)'; x.lineWidth = 2; x.strokeRect(X - 2, Y - 2, n * cs + 4, n * cs + 4);
+    if (k > 0 && k < 1) { x.fillStyle = C.red; x.fillRect(X, Y + rows * cs, n * cs, cs); }
+    txt('100 × 100', X, Y - 24, { s: 30, f: 'Mono', w: 600, ls: 3, c: C.paper2, a: seg(t, a0, a0 + .3), id: 'px' });
+    txt('0:' + String(Math.min(23, Math.floor(23 * k))).padStart(2, '0') + ' / 0:23', X + n * cs, Y - 24, { s: 30, f: 'Mono', w: 600, ls: 3, al: 'right', c: C.red, a: seg(t, a0, a0 + .3), id: 'tm' });
+    if (t >= subT(s, 0) + .6) stamp('0.01 MEGAPIXELS', W / 2, 1140, t, subT(s, 0) + .6, { s: 62, rot: -2, seed: 7, id: 'mp' });
+  },
+  qcard(t, s) {   // the quote on paper; it comes up a beat before the narrator reads it
+    const a0 = s.t0 + .2, k = eo(seg(t, a0, a0 + .45)); if (k <= 0) return; shade(0, 0, W, H, .5 * k);
+    const X = 70, Y = 300 + 40 * (1 - k), w = W - 140, h = 560; x.save(); x.globalAlpha = k; x.translate(W / 2, Y + h / 2); x.rotate(-.012); x.translate(-W / 2, -(Y + h / 2));
+    x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 40; paperCard(X, Y, w, h, t); x.shadowBlur = 0;
+    String(s.q).split('\n').forEach((l, i) => txt(l, W / 2, Y + 190 + i * 92, { s: 70, it: 1, al: 'center', c: C.ink, id: 'q' + i }));
+    hair(W / 2 - 160, Y + 390, W / 2 + 160, Y + 390, C.red, 3); txt(s.by, W / 2, Y + 460, { s: 28, f: 'Mono', w: 600, ls: 3, al: 'center', c: C.ink2, id: 'by' }); x.restore();
+  },
+  years(t, s) {   // the two remotes before the Space Command: 1950 on a cable, 1955 on light
+    const a0 = subT(s, 0) + .2, a1 = subT(s, 2) + .1; band(t, a0, 250, 420, .5);
+    stamp('1950 · CABLE', W / 2, 400, t, a0, { s: 76, rot: -3, seed: 4, id: 'y1' });
+    if (t >= a1) stamp('1955 · LIGHT', W / 2, 560, t, a1, { s: 76, rot: 2, seed: 6, id: 'y2' });
+  },
+  rings(t, s) {   // four aluminum rods, a hammer strike, and the sound going out to the set
+    const a0 = subT(s, 1) + .1, a1 = subT(s, 2) + .1; band(t, a0, 250, 560, .6); if (t < a0 - .2) return;
+    const Ls = [560, 500, 440, 380]; Ls.forEach((L, i) => { const Y = 470 + i * 64, hit = i === 1 && t >= a0 + .5;
+      x.save(); x.globalAlpha = seg(t, a0 + i * .08, a0 + i * .08 + .25); x.fillStyle = hit ? C.red : C.paper2; x.fillRect(W / 2 - L / 2, Y, L, 20); x.restore(); });
+    stamp('4 ALUMINUM RODS', W / 2, 380, t, a0, { s: 66, rot: -2, seed: 8, id: 'rods' });
+    const l = t - (a0 + .5); if (l > 0) for (let i = 0; i < 5; i++) { const ph = (l * .9 + i / 5) % 1, r = 30 + ph * 520;
+      x.save(); x.globalAlpha = (1 - ph) * .7 * seg(l, 0, .4); x.strokeStyle = C.cream; x.lineWidth = 4; x.beginPath(); x.arc(W / 2, 534, r, -2.6, -.55); x.stroke(); x.restore(); }
+    if (t >= a1) txt('A MICROPHONE IN THE TV HEARS THE NOTE', W / 2, 790, { s: 28, f: 'Mono', w: 600, ls: 2, al: 'center', c: C.paper2, a: seg(t, a1, a1 + .4), id: 'mic' });
+  },
+  word(t, s) {   // one word lands with a jolt
+    const a0 = subT(s, 1) + .1, k = seg(t, a0, a0 + .2), j = (1 - seg(t, a0 + .2, a0 + .6)) * (k >= 1 ? 1 : 0); if (k <= 0) return; band(t, a0, 300, 380, .5);
+    x.save(); x.translate(Math.sin(t * 90) * 10 * j, Math.cos(t * 70) * 6 * j); bigWord(s.word, W / 2, 540, 140, C.paper2, t, a0); x.restore();
+  },
+  sets(t, s) {   // 31 American TV makers, going dark to none
+    const a0 = s.t0 + .2, a1 = subT(s, 1) + .1, k = eio(seg(t, a1, a1 + 2.0)), on = 31 - Math.round(31 * k);
+    shade(0, 0, W, H, .82 * seg(t, s.t0, s.t0 + .3)); bigWord(String(on), W / 2, 420, 220, C.red, t, a0);
+    txt('AMERICAN TV MAKERS', W / 2, 500, { s: 34, f: 'Mono', w: 600, ls: 5, al: 'center', c: C.paper2, a: seg(t, a0, a0 + .4), id: 'mk' });
+    for (let i = 0; i < 31; i++) { const r = Math.floor(i / 7), c = i % 7, X = 95 + c * 130, Y = 570 + r * 100, lit = i < on;
+      x.save(); x.globalAlpha = seg(t, a0 + i * .015, a0 + i * .015 + .2); rr(X, Y, 110, 80, 12); x.fillStyle = '#0b0806'; x.fill(); x.strokeStyle = 'rgba(242,237,227,.55)'; x.lineWidth = 3; x.stroke();
+      if (lit) { rr(X + 10, Y + 9, 90, 62, 10); x.fillStyle = 'rgba(234,223,198,.85)'; x.fill(); } x.restore(); }
+    if (on === 0) txt('BY 1998: NONE', W / 2, 1110, { s: 44, f: 'Mono', w: 600, ls: 5, al: 'center', c: C.red, a: seg(t, a1 + 2.0, a1 + 2.3), id: 'none' });
+  },
+  days(t, s) {   // a tally of 44 days, filling as the line lands on "44 days"
+    const a0 = subT(s, 2), k = seg(t, a0, a0 + 1.6), n = Math.round(44 * eo(k)); if (k <= 0) return;
+    x.save(); x.globalAlpha = clamp(k * 6); shade(0, 250, W, 520, .55); x.restore();
+    bigWord(String(n), 300, 500, 230, C.red, t, a0, 'right'); bigWord('DAYS', 330, 500, 150, C.paper2, t, a0 + .1, 'left');
+    for (let i = 0; i < 44; i++) { const r = Math.floor(i / 11), c = i % 11, X = 110 + c * 80, Y = 560 + r * 44, on = i < n;
+      x.save(); x.globalAlpha = clamp(k * 6); x.strokeStyle = 'rgba(242,237,227,.5)'; x.lineWidth = 2; x.strokeRect(X, Y, 64, 32);
+      if (on) { x.fillStyle = i === n - 1 && k < 1 ? '#fff' : C.red; x.fillRect(X + 4, Y + 4, 56, 24); } x.restore(); }
+  },
+  output(t, s) {   // GM cars a month: 50,000 in December → 125 in February
+    x.save(); shade(0, 0, W, H, .62 * seg(t, s.t0, s.t0 + .4)); x.restore();
+    const a0 = s.t0 + .3, a1 = subT(s, 1), base = 1080, top = 520, hgt = base - top;
+    const k0 = eo(seg(t, a0, a0 + 1.0)), k1 = eo(seg(t, a1, a1 + 1.2));
+    txt('GM CARS BUILT IN A MONTH', W / 2, 330, { s: 34, f: 'Mono', w: 600, ls: 4, al: 'center', c: C.paper2, a: seg(t, a0, a0 + .4), id: 'h' });
+    const v = Math.round(lerp(50000, 125, Math.pow(k1, .35)));
+    // bars
+    const bw = 300, X0 = 150, X1 = 630; x.fillStyle = C.paper2; x.globalAlpha = seg(t, a0, a0 + .3); x.fillRect(X0, base - hgt * k0, bw, hgt * k0);
+    const h1 = Math.max(4, hgt * (125 / 50000)); x.fillStyle = C.red; x.fillRect(X1, base - h1 * seg(t, a1, a1 + .3), bw, h1 * seg(t, a1, a1 + .3));
+    x.globalAlpha = 1; hair(100, base, 980, base, C.paper2, 3);
+    txt('DEC 1936', X0 + bw / 2, base + 50, { s: 34, f: 'Mono', w: 600, al: 'center', ls: 2, c: C.paper2, a: k0 });
+    txt('FEB 1937', X1 + bw / 2, base + 50, { s: 34, f: 'Mono', w: 600, al: 'center', ls: 2, c: C.red, a: seg(t, a1, a1 + .3) });
+    if (k0 > 0) bigWord(num(Math.round(50000 * k0)), X0 + bw / 2, base - hgt * k0 - 24, 90, C.paper2, t, a0);
+    if (t >= a1) bigWord(num(v), X1 + bw / 2, base - 40, 110, C.red, t, a1);
+  },
+  hours(t, s) {   // 56 hours → 54, then the pay cut
+    const a0 = subT(s, 1), a1 = subT(s, 2), k = seg(t, a0 + .25, a0 + .7);
+    x.save(); x.globalAlpha = seg(t, a0 - .2, a0); shade(0, 220, W, 420, .5); x.restore();
+    bigWord('56', 330, 520, 240, C.paper2, t, a0 - .15); if (k > 0) { x.save(); x.strokeStyle = C.red; x.lineWidth = 16; x.lineCap = 'round'; x.beginPath(); x.moveTo(200, 470); x.lineTo(200 + 260 * eo(k), 420); x.stroke(); x.restore(); }
+    bigWord('→', 540, 500, 140, C.paper2, t, a0 + .5); bigWord('54', 760, 520, 240, C.red, t, a0 + .65);
+    txt('HOURS A WEEK', W / 2, 600, { s: 38, f: 'Mono', w: 600, ls: 6, al: 'center', c: C.paper2, a: seg(t, a0 + .7, a0 + 1), id: 'hw' });
+    if (t >= a1) stamp('PAY CUT TO MATCH', W / 2, 1480, t, a1 + .1, { s: 54, rot: -2, seed: 5, id: 'pay' });
+  },
+  quote(t, s) {   // "SHORT PAY!" lands with a jolt
+    const a0 = s.t0 + .15, k = seg(t, a0, a0 + .2), j = (1 - seg(t, a0 + .2, a0 + .6)) * (k >= 1 ? 1 : 0);
+    if (k <= 0) return; x.save(); x.globalAlpha = seg(t, a0 - .1, a0 + .1); shade(0, 260, W, 380, .45); x.restore();
+    x.save(); x.translate(Math.sin(t * 90) * 10 * j, Math.cos(t * 70) * 6 * j); bigWord('“SHORT PAY!”', W / 2, 540, 190, C.paper2, t, a0); x.restore();
+  },
+  crowd(t, s) {   // 25,000 out: 100 marks of 250 people fill as the walkout spreads
+    const a0 = subT(s, 1), a1 = subT(s, 3) + .4, k = seg(t, a0, a1), n = Math.round(100 * eio(k)); if (t < a0 - .2) return;
+    x.save(); x.globalAlpha = seg(t, a0 - .2, a0); shade(0, 240, W, 640, .6); x.restore();
+    const v = Math.round(25000 * eio(k) / 250) * 250; bigWord(num(v), W / 2, 500, 210, C.red, t, a0);
+    for (let i = 0; i < 100; i++) { const r = Math.floor(i / 20), c = i % 20, X = 98 + c * 46, Y = 570 + r * 46, on = i < n;
+      x.save(); x.globalAlpha = seg(t, a0 - .2, a0); x.fillStyle = on ? C.paper2 : 'rgba(242,237,227,.18)'; x.beginPath(); x.arc(X, Y + 14, on ? 15 : 13, 0, 7); x.fill();
+      if (on) { x.beginPath(); x.arc(X, Y - 6, 0, 0, 7); } x.restore(); }
+    txt('ON STRIKE · EACH MARK = 250 WORKERS', W / 2, 840, { s: 28, f: 'Mono', w: 600, ls: 3, al: 'center', c: C.paper2, a: seg(t, a0 + .3, a0 + .7), id: 'key' });
+  },
+};
+function sEnd(t, s) {   // badge on black, the episode's thumbnail behind it, "Full story on Mill Town"
+  const l = t - s.t0; x.fillStyle = C.ink; x.fillRect(0, 0, W, H);
+  const th = IM[s.thumb]; if (th) { const k = seg(l, .3, 1.0), w = 1000 * lerp(1.04, 1, eo(k)), h = w * 9 / 16, X = (W - w) / 2, Y = 820;
+    x.save(); x.globalAlpha = k * .95; x.shadowColor = 'rgba(0,0,0,.7)'; x.shadowBlur = 40; x.drawImage(th, X, Y, w, h); x.shadowBlur = 0; x.strokeStyle = C.paper2; x.lineWidth = 3; x.strokeRect(X, Y, w, h); x.restore(); }
+  const g = x.createRadialGradient(W / 2, 420, 40, W / 2, 420, 700); g.addColorStop(0, 'rgba(70,58,46,.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, 800);
+  const kb = seg(l, 0, .5); if (BADGE && kb > 0) { const w = 300 * lerp(.85, 1, eback(kb)), h = w * BADGE.height / BADGE.width; x.save(); x.globalAlpha = kb; x.drawImage(BADGE, W / 2 - w / 2, 430 - h / 2, w, h); x.restore(); }
+  const k2 = seg(l, .6, 1.0); if (k2 > 0) { txt('FULL STORY ON MILL TOWN', W / 2, 690, { s: 44, f: 'Mono', w: 600, ls: 5, al: 'center', c: C.red, a: k2, id: 'full' });
+    x.save(); x.globalAlpha = k2; hair(W / 2 - 300, 730, W / 2 + 300, 730, C.red, 2); x.restore(); }
+  bigWord(s.ep, W / 2, 1460, s.ep.length > 28 ? 58 : s.ep.length > 24 ? 70 : 80, C.paper2, t, s.t0 + 1.2);
+  const f = seg(t, FILM.dur - 1.0, FILM.dur); if (f > 0) shade(0, 0, W, H, f);
+}
+// ── Short "Check your basement": the basement beam, the flashlight, BETHLEHEM landing in rolled steel ──
+const STEELC = {};
+function steelWord(str, X, Y, fs, o = {}) {   // a word in raised rolled steel, centred on X, baseline Y (as in Episode 10)
+  const key = str + fs; let c = STEELC[key];
+  if (!c) {
+    const f = `700 ${fs}px Sans`, ls = fs * .06; x.save(); x.font = f; x.letterSpacing = ls + 'px'; const w = x.measureText(str).width; x.restore();
+    c = mk(Math.ceil(w + fs), Math.ceil(fs * 1.6)); const g = c.getContext('2d'), bx = fs / 2, by = fs * 1.15;
+    g.font = f; g.letterSpacing = ls + 'px'; g.textBaseline = 'alphabetic';
+    g.fillStyle = 'rgba(0,0,0,.85)'; g.filter = `blur(${fs * .04}px)`; g.fillText(str, bx + fs * .03, by + fs * .05); g.filter = 'none';
+    g.fillStyle = '#17130f'; g.fillText(str, bx + fs * .018, by + fs * .022);
+    g.fillStyle = '#e9e4da'; g.globalAlpha = .7; g.fillText(str, bx - fs * .01, by - fs * .012); g.globalAlpha = 1;
+    const gr = g.createLinearGradient(0, by - fs * .75, 0, by + fs * .05); ['#7f8286', '#cfd2d4', '#5f6266', '#a3a6aa'].forEach((cl, i) => gr.addColorStop([0, .38, .62, 1][i], cl)); g.fillStyle = gr; g.fillText(str, bx, by);
+    g.globalCompositeOperation = 'source-atop'; g.globalAlpha = .28; g.drawImage(SPECK, 0, 0, c.width, c.height); g.globalAlpha = .12; g.fillStyle = '#6b3d22'; g.fillRect(0, 0, c.width, c.height);
+    c._w = w; c._bx = bx; c._by = by; STEELC[key] = c;
+  }
+  x.save(); x.globalAlpha *= o.a ?? 1; x.translate(X, Y); x.scale(o.sc || 1, o.sc || 1); x.drawImage(c, -c._w / 2 - c._bx, -c._by); x.restore();
+  if (REC && (o.a ?? 1) > .5 && (o.sc || 1) < 1.05) REC.push({ id: 'sw', text: str, x0: X - c._w / 2, y0: Y - fs * .75, x1: X + c._w / 2, y1: Y + fs * .05 });
+}
+function dustPuff(X, Y, w, l) { if (l < 0 || l > 1.2) return; const R = rnd(3); x.save();
+  for (let i = 0; i < 70; i++) { const side = R() < .5 ? -1 : 1, sx = X + (R() - .5) * w, vx = side * (50 + R() * 200), vy = -(20 + R() * 120), px = sx + vx * l, py = Y + vy * l + 160 * l * l;
+    x.globalAlpha = (1 - l / 1.2) * .55; x.fillStyle = R() < .5 ? '#cbbfa8' : '#8a7d6a'; x.beginPath(); x.arc(px, py, 1 + R() * 2.5, 0, 7); x.fill(); } x.restore(); }
+function sBeam(t, s) {
+  const l = t - s.t0, top = 760, bot = 1010, fl = 46, LY = (top + bot) / 2 + 40, LX = W / 2, word = 'BETHLEHEM', after = t - s.land;
+  const sh = after > 0 && after < .35 ? (1 - after / .35) * 7 : 0, z = lerp(1.0, 1.08, eio(seg(t, 0, s.t1)));
+  x.save(); x.translate(W / 2 + sh * Math.sin(t * 90), H / 2 + sh * Math.cos(t * 77)); x.scale(z, z); x.translate(-W / 2, -H / 2);
+  x.fillStyle = '#0d0a08'; x.fillRect(-200, -200, W + 400, H + 400);
+  for (let i = -3; i < 14; i++) { const xx = i * 110; x.fillStyle = i % 2 ? '#15100c' : '#120e0a'; x.fillRect(xx, -200, 106, top + 200); x.fillRect(xx + 30, bot + 40, 106, H); }
+  x.fillStyle = '#1f1d1b'; x.fillRect(-200, top, W + 400, bot - top); x.fillStyle = '#2a2724'; x.fillRect(-200, bot - fl, W + 400, fl); x.fillStyle = '#34302c'; x.fillRect(-200, top, W + 400, fl * .6);
+  const R = rnd(5); for (let i = 0; i < 26; i++) { x.fillStyle = 'rgba(70,62,54,.6)'; x.beginPath(); x.arc(-100 + R() * 1300, top + 60 + R() * 130, 2 + R() * 3, 0, 7); x.fill(); }
+  x.save(); x.font = '700 104px Sans'; x.letterSpacing = '10px'; x.textAlign = 'center'; x.fillStyle = 'rgba(0,0,0,.35)'; x.fillText(word, LX + 3, LY + 4); x.fillStyle = '#232120'; x.fillText(word, LX, LY); x.restore();
+  hair(230, bot, 230, bot + 120, '#2a2420', 3); x.fillStyle = '#3a3128'; x.beginPath(); x.arc(230, bot + 140, 22, 0, 7); x.fill();
+  for (let i = 0; i < 3; i++) { x.fillStyle = ['#1d1712', '#211913', '#19140f'][i]; x.beginPath(); x.moveTo(760 + i * 70, bot); x.lineTo(730 + i * 70, bot + 260); x.lineTo(820 + i * 70, bot + 270); x.closePath(); x.fill(); }
+  const k = eio(seg(t, .4, s.sweepEnd)), cx = lerp(-60, LX, k), cy = LY - 40, r = lerp(220, 360, k) + 140 * eo(seg(after, 0, 1.2));
+  x.save(); x.globalCompositeOperation = 'lighter'; const gl = x.createRadialGradient(cx, cy, 10, cx, cy, r);
+  gl.addColorStop(0, 'rgba(255,236,200,.55)'); gl.addColorStop(.5, 'rgba(255,220,170,.22)'); gl.addColorStop(1, 'rgba(255,220,170,0)'); x.fillStyle = gl; x.fillRect(cx - r, cy - r, r * 2, r * 2); x.restore();
+  x.save(); x.beginPath(); x.arc(cx, cy, r * .85, 0, 7); x.clip(); x.font = '700 104px Sans'; x.letterSpacing = '10px'; x.textAlign = 'center';
+  x.fillStyle = 'rgba(255,240,215,.55)'; x.fillText(word, LX - 2, LY - 3); x.fillStyle = '#5c5650'; x.fillText(word, LX, LY); x.restore();
+  const Dd = rnd(9); x.save(); for (let i = 0; i < 50; i++) { const a = Dd() * 7, q = Dd() * r * .8, px = cx + Math.cos(a) * q + Math.sin(t * .7 + i) * 12, py = cy + Math.sin(a) * q - ((t * 14 + i * 9) % 60);
+    x.globalAlpha = .35 * (1 - q / r); x.fillStyle = '#fff3dc'; x.beginPath(); x.arc(px, py, 1.2, 0, 7); x.fill(); } x.restore();
+  const kL = seg(t, s.land - .16, s.land); if (kL > 0) steelWord(word, LX, LY + 6, 124, { sc: lerp(1.45, 1, eo(kL)), a: clamp(kL * 2) });
+  dustPuff(LX, LY, 900, after);
+  x.restore();
+  const v = x.createRadialGradient(W / 2, H / 2, 400, W / 2, H / 2, 1200); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.75)'); x.fillStyle = v; x.fillRect(0, 0, W, H);
+  bigWord('CHECK YOUR', W / 2, 400, 150, C.paper2, t, .15); bigWord('BASEMENT', W / 2, 560, 150, C.red, t, .4);
+  tag(s.tag, .8 * seg(t, .6, 1.2));
+}
+function sPhotoB(t, s) {   // a landmark: full-frame crop, white flash on the cut, its name in the box when it is said
+  pic(s, t, s.t0, s.t1); flash(t, s.t0); if (s.place) capBox(s.place, 48, 1500, seg(t, s.placeAt - .1, s.placeAt + .25)); tag(s.tag, .85 * seg(t, s.t0 + .1, s.t0 + .4));
+}
+function sNight(t, s) {   // the five furnaces lit at night; BANKRUPT 2001. then STEEL STILL UP.
+  pic(s, t, s.t0, s.t1); flash(t, s.t0); band(t, s.stamps[0].at, 250, 420, .5);
+  for (const st of s.stamps) bigWord(st.text, W / 2, st.y, 128, st.c === 'red' ? C.red : C.paper2, t, st.at);
+  tag(s.tag, .85 * seg(t, s.t0 + .1, s.t0 + .4));
+}
+function sEndB(t, s) {   // badge on black, the thumbnail under it, the caption below that, the episode title last
+  const l = t - s.t0; x.fillStyle = C.ink; x.fillRect(0, 0, W, H);
+  const g = x.createRadialGradient(W / 2, 330, 40, W / 2, 330, 650); g.addColorStop(0, 'rgba(70,58,46,.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, 760);
+  const kb = seg(l, 0, .5); if (BADGE && kb > 0) { const w = 280 * lerp(.85, 1, eback(kb)), h = w * BADGE.height / BADGE.width; x.save(); x.globalAlpha = kb; x.drawImage(BADGE, W / 2 - w / 2, 330 - h / 2, w, h); x.restore(); }
+  const k2 = seg(l, .6, 1.0); if (k2 > 0) { txt('FULL STORY ON MILL TOWN', W / 2, 580, { s: 44, f: 'Mono', w: 600, ls: 5, al: 'center', c: C.red, a: k2, id: 'full' }); x.save(); x.globalAlpha = k2; hair(W / 2 - 300, 616, W / 2 + 300, 616, C.red, 2); x.restore(); }
+  const th = IM[s.thumb]; if (th) { const k = seg(l, .3, 1.0), w = 900 * lerp(1.04, 1, eo(k)), h = w * 9 / 16, X = (W - w) / 2, Y = 680;
+    x.save(); x.globalAlpha = k * .95; x.shadowColor = 'rgba(0,0,0,.7)'; x.shadowBlur = 40; x.drawImage(th, X, Y, w, h); x.shadowBlur = 0; x.strokeStyle = C.paper2; x.lineWidth = 3; x.strokeRect(X, Y, w, h); x.restore();
+    if (REC && k > .5) REC.push({ id: 'thumb', text: 'thumb', x0: X, y0: Y, x1: X + w, y1: Y + h }); }
+  bigWord(s.ep, W / 2, 1520, 58, C.paper2, t, s.t0 + 1.2);
+  const f = seg(t, FILM.dur - 1.0, FILM.dur); if (f > 0) shade(0, 0, W, H, f);
+}
+const SCN = { beam: sBeam, photo: sPhotoB, night: sNight, end: sEndB };
+function render(t) {
+  NOW = t; x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.filter = 'none'; ground();
+  const s = FILM.scenes.find(s => t >= s.t0 && t < s.t1) || FILM.scenes[FILM.scenes.length - 1]; if (!s) return;
+  ERA = 'b'; SUBY = s.type === 'end' ? 1400 : 1250; (SCN[s.type] || ground)(t, s);
+  if (s.type === 'end' && t < s.t0 + .3) { const p = FILM.scenes[FILM.scenes.indexOf(s) - 1]; if (p) { x.save(); x.globalAlpha = 1 - seg(t, s.t0, s.t0 + .3); SCN[p.type](t, p); x.restore(); } }
+  subs(t);
+}
+window.render = render;
+window.TEXTS = t => { REC = []; render(t); const r = REC; REC = null; return r; };
+(async () => {
+  await Promise.all(['400 40px Sans', '500 40px Sans', '700 40px Sans', '400 40px Mono', '600 40px Mono', 'italic 400 40px SerifI', '700 40px RC', '800 40px RC'].map(f => document.fonts.load(f)));
+  FILM = await (await fetch(new URLSearchParams(location.search).get('film') || 'film.json')).json();
+  SIZES = await (await fetch('assets/sizes.json')).json();
+  SPECK = makeSpeck(); makeGrain(); BADGE = await load('brand/MillTown_logo_stacked_for_dark.png');
+  const names = new Set(); JSON.stringify(FILM, (k, v) => { if (typeof v === 'string' && SIZES[v]) names.add(v); return v; });
+  await Promise.all([...names].map(n => load(`assets/${n}.jpg`).then(im => { if (im) { im._n = n; IM[n] = im; } })));
+  window.DUR = FILM.dur; window.READY = true; render(0);
+})();
+</script></body></html>

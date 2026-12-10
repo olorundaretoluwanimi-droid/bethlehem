@@ -1,0 +1,73 @@
+# Render the Short "Check your basement for this word" (1080×1920) from short/index.html and add its mastered sound (short/mix.m4a).
+# gh workflow run short.yml
+name: Short
+on:
+  workflow_dispatch:
+    inputs:
+      parts: { description: 'Parallel render jobs', default: '4' }
+env:
+  LIB: ${{ github.workspace }}/lemo-opuscar
+defaults:
+  run:
+    shell: bash
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.p.outputs.matrix }}
+      dur: ${{ steps.p.outputs.dur }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          d = json.load(open('short/film.json'))['dur']; n = int('${{ inputs.parts }}'); f1 = round(d * 30)
+          cuts = [f1 * i // n for i in range(n + 1)]
+          print('dur=' + str(d)); print('matrix=' + json.dumps({'include': [{'i': f'{i:02d}', 'a': cuts[i] / 30, 'b': cuts[i + 1] / 30} for i in range(n)]}))
+          PY
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: film }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Library + headless browser
+        run: |
+          git clone https://github.com/lemomo-ai/lemo-opuscar "$LIB"
+          cd "$LIB" && (npm ci --no-audit --no-fund || npm install --no-audit --no-fund)
+          node node_modules/playwright-core/cli.js install --with-deps chromium-headless-shell
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Render ${{ matrix.a }}s – ${{ matrix.b }}s
+        run: |
+          cd "$LIB"
+          node "$GITHUB_WORKSPACE/film/short/tools/render_range.mjs" ${{ matrix.a }} ${{ matrix.b }} --fps 30 --workers "$(nproc)" --out "$GITHUB_WORKSPACE/part_${{ matrix.i }}.mp4"
+          test -s "$GITHUB_WORKSPACE/part_${{ matrix.i }}.mp4"
+      - uses: actions/upload-artifact@v4
+        with: { name: 'short-part-${{ matrix.i }}', path: 'part_${{ matrix.i }}.mp4', retention-days: 3 }
+  finish:
+    needs: [plan, render]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: film }
+      - uses: actions/download-artifact@v4
+        with: { pattern: short-part-*, merge-multiple: true, path: parts }
+      - name: Join, add the sound, check
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          ls parts/*.mp4 | sort | sed "s#^#file '$PWD/#; s#\$#'#" > list.txt
+          ffmpeg -v error -y -f concat -safe 0 -i list.txt -c copy -an pic.mp4
+          ffmpeg -v error -y -i pic.mp4 -i film/short/mix.m4a -map 0:v -map 1:a -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -r 30 -c:a copy -t ${{ needs.plan.outputs.dur }} -movflags +faststart bethlehem_basement_short.mp4
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate:format=duration -of compact bethlehem_basement_short.mp4 | tee -a "$GITHUB_STEP_SUMMARY"
+          ffmpeg -hide_banner -i bethlehem_basement_short.mp4 -af ebur128=peak=true -f null - 2>&1 | grep -E "I:|Peak:" | tail -2 | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir stills; for t in 1 12.6 16 26 34; do ffmpeg -v error -ss $t -i bethlehem_basement_short.mp4 -frames:v 1 -vf scale=540:-2 stills/t_$t.jpg; done
+      - uses: actions/upload-artifact@v4
+        with: { name: bethlehem-short, path: bethlehem_basement_short.mp4, retention-days: 30 }
+      - uses: actions/upload-artifact@v4
+        with: { name: short-stills, path: stills, retention-days: 7 }

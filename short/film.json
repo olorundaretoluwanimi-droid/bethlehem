@@ -1,0 +1,194 @@
+{
+"dur": 39.806,
+"scenes": [
+{
+"type": "beam",
+"t0": 0,
+"t1": 13.88,
+"sweepEnd": 11.978,
+"land": 12.028,
+"tag": "ILLUSTRATION · A BASEMENT I-BEAM WITH\nTHE MILL'S NAME ROLLED INTO IT"
+},
+{
+"type": "photo",
+"img": "c_ggbcol",
+"t0": 13.88,
+"place": "GOLDEN GATE",
+"placeAt": 16.43,
+"tag": "THE GOLDEN GATE BRIDGE · 2007\nPHOTO: BERNARD SPRAGG (CC0)",
+"z": [
+1.0,
+1.06
+],
+"fx": 0.09,
+"grade": "m",
+"t1": 18.38
+},
+{
+"type": "photo",
+"img": "c_chrys30",
+"t0": 18.38,
+"place": "CHRYSLER",
+"placeAt": 18.53,
+"tag": "THE CHRYSLER BUILDING · c. 1930\nDETROIT PUBLISHING CO. (PUBLIC DOMAIN)",
+"z": [
+1.0,
+1.06
+],
+"fy": 0.3,
+"t1": 20.18
+},
+{
+"type": "photo",
+"img": "c_gwb28",
+"t0": 20.18,
+"place": "GW BRIDGE",
+"placeAt": 20.33,
+"tag": "THE GEORGE WASHINGTON BRIDGE UNDER CONSTRUCTION · 1928\nPACIFIC AND ATLANTIC (PUBLIC DOMAIN)",
+"z": [
+1.0,
+1.06
+],
+"fx": 0.55,
+"t1": 22.58
+},
+{
+"type": "night",
+"img": "c_night11",
+"t0": 22.58,
+"fx": 0.62,
+"grade": "m",
+"z": [
+1.0,
+1.1
+],
+"tag": "THE FURNACES LIT AT NIGHT, STEELSTACKS, BETHLEHEM · DEC 2011\nPHOTO: JACK FROM LEESPORT (CC BY-SA 2.0)",
+"stamps": [
+{
+"text": "BANKRUPT 2001.",
+"at": 24.47,
+"y": 430,
+"c": "paper2"
+},
+{
+"text": "STEEL STILL UP.",
+"at": 28.43,
+"y": 580,
+"c": "red"
+}
+],
+"t1": 32.524
+},
+{
+"type": "end",
+"t0": 32.524,
+"thumb": "thumb_beth",
+"ep": "WHAT HAPPENED TO BETHLEHEM STEEL?",
+"t1": 39.806
+}
+],
+"subs": [
+{
+"t0": 0.3,
+"t1": 3.144,
+"text": "Go down to your basement and look up."
+},
+{
+"t0": 3.494,
+"t1": 6.404,
+"text": "If there's a steel beam across the ceiling,"
+},
+{
+"t0": 6.794,
+"t1": 8.344,
+"text": "run a light along it."
+},
+{
+"t0": 8.474,
+"t1": 11.428,
+"text": "Some have a word rolled into the metal."
+},
+{
+"t0": 12.028,
+"t1": 13.479,
+"text": "Bethlehem."
+},
+{
+"t0": 14.03,
+"t1": 16.29,
+"text": "The same company made steel for"
+},
+{
+"t0": 16.31,
+"t1": 18.04,
+"text": "the Golden Gate Bridge,"
+},
+{
+"t0": 18.45,
+"t1": 19.72,
+"text": "the Chrysler Building"
+},
+{
+"t0": 20.09,
+"t1": 22.28,
+"text": "and the George Washington Bridge."
+},
+{
+"t0": 22.73,
+"t1": 27.04,
+"text": "Bethlehem Steel went bankrupt in 2001."
+},
+{
+"t0": 27.61,
+"t1": 29.97,
+"text": "Its steel is still holding up buildings"
+},
+{
+"t0": 29.99,
+"t1": 32.225,
+"text": "all over America."
+},
+{
+"t0": 32.724,
+"t1": 34.874,
+"text": "Found one? Tell us where."
+},
+{
+"t0": 35.104,
+"t1": 37.606,
+"text": "The whole story is on Mill Town."
+}
+],
+"voice": [
+{
+"id": "b01",
+"t": 0.3,
+"d": 2.844
+},
+{
+"id": "b02",
+"t": 3.494,
+"d": 7.934
+},
+{
+"id": "b03",
+"t": 12.028,
+"d": 1.451
+},
+{
+"id": "b04",
+"t": 14.03,
+"d": 8.25
+},
+{
+"id": "b05",
+"t": 22.73,
+"d": 9.495
+},
+{
+"id": "b06",
+"t": 32.724,
+"d": 4.882
+}
+]
+}
