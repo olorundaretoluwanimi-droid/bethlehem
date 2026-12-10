@@ -217,7 +217,7 @@ L('roll', 'r11', "And Bethlehem, whose steel is in the bridges between them.", "
 L('roll', 'r12', "To everyone who has watched Season One: thank you.", "To everyone who has watched Season 1: thank you.")
 L('roll', 'r13', "If your family worked in any of these towns, tell us their story in the comments. We're gathering them for a special episode.",
   "If your family worked in any of these towns,", "tell us their story in the comments.", "We're gathering them for a special episode.")
-L('roll', 'r14', "And go and look at the beams in your basement.", "And go and look at the beams in your basement.")
+L('roll', 'r14', "And check the beam in your basement. It might have been made in Bethlehem.", "And check the beam in your basement.", "It might have been made in Bethlehem.")
 
 # ── Season 2 teaser ──
 L('next', 's01', "Next season, we go further back, and closer to the trouble. A railroad strike that spread across a country.",

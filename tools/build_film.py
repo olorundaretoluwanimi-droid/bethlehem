@@ -83,13 +83,13 @@ def F(img, **k): return full(img, T[img], **k)
 
 S = {
  # ── cold open: the beam ──
- 'h01': beam(sweep=[120, 420], sweepAt=[.2, 6], r=240, z=[1.0, 1.04]),
- 'h02': beam(sweep=[300, 640], sweepAt=[0, 5], r=260, z=[1.04, 1.06], pan=[-60, 0]),
- 'h03': beam(sweep=[520, 960], r=300, z=[1.06, 1.12]),
- 'h04': beam(spot=960, r=340, z=[1.22, 1.3]),
- 'h05': mapus(routes=[dict(to='sf', at=.2, labels=['GOLDEN GATE BRIDGE'], bend=-.12),
-                      dict(to='nyc', at=-.3, dur=.9, labels=['CHRYSLER BUILDING', 'GEORGE WASHINGTON BRIDGE'], al='right', lx=-40, ly=-120, step=1.2)],
-              bl=[-20, 44], bal='right', tag=''),
+ 'h01': beam(sweep=[120, 960], sweepAt=[.4], r=[240, 420], z=[1.0, 1.22]),   # one continuous flashlight pass over h01–h04
+ 'h02': cont(), 'h03': cont(),
+ 'h04': cont(set=dict(sweepEnd=.1)),
+ 'h05': mapus(routes=[dict(to='sf', at=.2, labels=['GOLDEN GATE BRIDGE'], bend=-.12, pics=[dict(img='c_ggbcol', x=250, y=540, w=260, h=170)]),
+                      dict(to='nyc', at=-.3, dur=.9, labels=['CHRYSLER BUILDING', 'GEORGE WASHINGTON BRIDGE'], al='right', lx=-40, ly=-120, step=1.2,
+                           pics=[dict(img='c_chrys30', x=1600, y=130, w=150, h=200), dict(img='c_gwb28', x=1600, y=480, w=240, h=160)])],
+              bl=[-20, 44], bal='right', tag='PHOTOS: BERNARD SPRAGG (CC0) · DETROIT PUBLISHING CO. · PACIFIC AND ATLANTIC (PUBLIC DOMAIN)'),
  'h06': dict(type='implode', start=-.62, per=.45, tag=MTD, frames=[f'c_mtd{i}' for i in range(5)]),
  'h07': F('c_ggbcol', z=[1.0, 1.08]),
  'h08': F('c_evans', z=[1.0, 1.08]),
@@ -224,6 +224,7 @@ for l in L:
         add(dict(type='stampcard', line=lid, tag=T[y['img']], **y), t); cues.append(dict(k='card', t=round(t + .55, 3)))
         vt = t + CARD_LEAD; voice.append(dict(id=lid, t=round(vt, 3), d=d)); lineT[lid] = round(vt, 3)
         t = max(vt + d + .9, t + 4.2); prev_ch = ch; continue
+    if lid == 'r01': t += 2.5   # a short break between the story and the roll call
     if lid == 's01':   # Season 2: the finale's music stops, a beat of black, one new low note
         add(dict(type='type', lines=[]), t + .3); cues.append(dict(k='s2gap', t=round(t + .3, 3))); t += 3.0
     prev_ch = ch; vt = t

@@ -176,7 +176,7 @@ for c in CU['cues']:
     elif c['k'] == 'paper': add(fx, paper(.7), c['t'] + .15, .16, .2)
     elif c['k'] == 'stamp': add(fx, thump(.25, 140), c['t'], .05, .2)
 sc = lambda lid: next(s for s in SC if s.get('line') == lid)
-for kind, a, b, v in [('rivet', sc('e04')['t0'], sc('e04')['t1'], .012), ('furnace', sc('g02')['t0'], sc('g05')['t1'], .02), ('wind', sc('m02')['t0'] + 1, sc('m06')['t1'] - .5, .014)]:
+for kind, a, b, v in [('furnace', sc('g02')['t0'], sc('g05')['t1'], .02)]:   # user: no rivet clicks under the Golden Gate, no wind under 1995
     y = bed(kind, a, b, v); add(fx, y, a, 1.0, -.15); add(fx, y, a + .013, 1.0, .15)
 for lid, per, st in [('h06', .45, -.62), ('p06', .55, -.55)]:   # Martin Tower: a short, soft boom on the second frame
     s = sc(lid); tb = s['t0'] + (-st) * s['vd'] + per; y = thump(1.2, 45); add(fx, y, tb, .5, 0)

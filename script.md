@@ -145,7 +145,7 @@ Season 1 finale. Each chapter opens on a place the steel went, with BETHLEHEM st
 **r11** And Bethlehem, whose steel is in the bridges between them.
 **r12** To everyone who has watched Season 1: thank you.
 **r13** If your family worked in any of these towns, tell us their story in the comments. We're gathering them for a special episode.
-**r14** And go and look at the beams in your basement.
+**r14** And check the beam in your basement. It might have been made in Bethlehem.
 
 ## Season 2
 

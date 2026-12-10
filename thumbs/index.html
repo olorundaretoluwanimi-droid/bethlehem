@@ -1,0 +1,35 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:RC;src:url(fonts/RobotoCondensed.ttf) format('truetype');font-weight:100 900}
+html,body{margin:0;background:#000}canvas{display:block}</style></head><body><canvas id="c" width="1280" height="720"></canvas><script>
+// Episode 10 (Season 1 finale) thumbnails A/B/C — v2 style (as Episode 9): big words left with a soft dark halo (no outline),
+// full-width caption box at y 585 with a red bar, Mill Town badge top right, red SEASON FINALE tag under it.
+const Q = new URLSearchParams(location.search), V = Q.get('v') || 'A', x = document.getElementById('c').getContext('2d');
+const WHITE = 'rgb(246,243,236)', RED = 'rgb(214,60,52)', FS = 218;   // 218 px Roboto Condensed → capitals about 155 px tall
+const L = s => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = s; });
+window.BOX = [];
+function crop(im, sx, sy, sw, f) { const sh = sw * 720 / 1280; x.filter = f || 'none'; x.drawImage(im, sx, sy, sw, sh, 0, 0, 1280, 720); x.filter = 'none'; }
+function darkLeft() { const g = x.createLinearGradient(0, 0, 1280 * .4, 0); g.addColorStop(0, 'rgba(0,0,0,.2)'); g.addColorStop(.75, 'rgba(0,0,0,.2)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 1280 * .4, 720); }
+function word(s, X, Y, col) {
+  x.save(); x.font = `800 ${FS}px RC`; x.textBaseline = 'alphabetic';
+  for (const [b, a] of [[60, .9], [30, .8], [12, .6]]) { x.shadowColor = `rgba(0,0,0,${a})`; x.shadowBlur = b; x.fillStyle = col; x.fillText(s, X, Y); }   // the soft halo
+  x.shadowBlur = 0; x.fillStyle = col; x.fillText(s, X, Y);
+  const m = x.measureText(s); BOX.push({ s, x0: X, x1: X + m.width, y0: Y - m.actualBoundingBoxAscent, y1: Y + m.actualBoundingBoxDescent }); x.restore();
+}
+function caption(t) { x.save(); x.fillStyle = 'rgb(22,21,20)'; x.fillRect(0, 585, 1280, 72); x.fillStyle = RED; x.fillRect(0, 585, 12, 72);
+  x.font = '700 34px RC'; x.letterSpacing = '2px'; x.fillStyle = WHITE; x.textBaseline = 'middle'; x.fillText(t, 40, 585 + 37); BOX.push({ s: t, x0: 40, x1: 40 + x.measureText(t).width, y0: 600, y1: 642 }); x.restore(); }
+(async () => {
+  await Promise.all([document.fonts.load('800 40px RC'), document.fonts.load('700 40px RC')]);
+  const bd = await L('img/badge.png');
+  if (V === 'A') { crop(await L('img/c_ggbdusk.jpg'), 0, 90, 1300, 'brightness(1.1) saturate(1.1)'); darkLeft();
+    word('STILL', 48, 250, WHITE); word('STANDING.', 48, 455, RED); caption('BETHLEHEM STEEL · 1857–2003'); }
+  if (V === 'B') { crop(await L('img/c_night11.jpg'), 0, 120, 1920, 'brightness(1.12) contrast(1.08) saturate(1.1)'); darkLeft();
+    word('STEEL\'S', 48, 250, WHITE); word('STILL UP.', 48, 455, RED); caption('WHAT HAPPENED TO BETHLEHEM STEEL'); }
+  if (V === 'C') { crop(await L('img/c_evans.jpg'), 420, 230, 1500, 'grayscale(1) brightness(1.15) contrast(1.12)'); darkLeft();
+    word('283,765', 48, 250, RED); word('WORKERS.', 48, 455, WHITE); caption('BETHLEHEM STEEL AT ITS PEAK, 1943'); }
+  const bw = 220, bh = bw * bd.height / bd.width; x.drawImage(bd, 1018, 32, bw, bh);
+  x.save(); x.font = '700 22px RC'; x.letterSpacing = '2px'; const tt = 'SEASON FINALE', tw = x.measureText(tt).width + 24, tx = 1018 + bw - tw, ty = 32 + bh + 10;
+  x.fillStyle = RED; x.fillRect(tx, ty, tw, 36); x.fillStyle = WHITE; x.textBaseline = 'middle'; x.fillText(tt, tx + 12, ty + 19); x.restore();
+  BOX.push({ s: 'badge', x0: 1018, x1: 1018 + bw, y0: 32, y1: ty + 36 });
+  window.READY = true;
+})();
+</script></body></html>

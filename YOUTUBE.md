@@ -1,10 +1,12 @@
 # Episode 10 (Season 1 finale) — upload package
 
-**File:** artifact "bethlehem" on the finish run · 17:17, 1920×1080, subtitles burned in
+**File:** artifact "bethlehem" on the finish run · 17:22, 1920×1080, subtitles burned in
 **Title:** What Happened to Bethlehem Steel? It's Still Holding Up America
 **Title test (optional):** What Happened to Bethlehem Steel? Its Name Is Still in Your Walls
 **Schedule:** Sun 24 Jan 2027, 11:00 AM Eastern · **Audience:** not made for kids · **Altered content:** Yes (AI narration voice) · **Category:** Education
-**Playlist:** Season 1: Company Towns, and All Episodes · **End screen (last 20 s, nothing drawn under it):** Season 1 playlist + Subscribe · **Card at the roll call (15:13):** Season 1 playlist
+**Playlist:** Season 1: Company Towns, and All Episodes · **End screen (last 20 s, nothing drawn under it):** Season 1 playlist + Subscribe · **Card at the roll call (15:15):** Season 1 playlist
+
+**Thumbnails:** out/Bethlehem_thumb_A_STILL_STANDING.jpg (main), B_STILL_UP and C_283765 in Test & Compare; change none until the test ends.
 
 **Pinned comment:** Go and look: is the word BETHLEHEM rolled into a beam in your basement, garage, barn or a bridge near you? Tell us where. And if you or your family worked for Bethlehem Steel — in Bethlehem, Sparrows Point, Lackawanna, Johnstown, Burns Harbor or the shipyards — tell us where and when. Thank you for watching Season 1. We read every comment. Spotted a mistake? Tell us and we'll pin the correction.
 
@@ -27,8 +29,8 @@ CHAPTERS
 11:50 1995 · The last cast
 12:44 2001 · The pension
 14:00 2009 · Furnaces over a casino
-15:13 Ten towns
-16:18 Season 2
+15:15 Ten towns
+16:22 Season 2
 
 SOURCES
 National Museum of Industrial History, Bethlehem · Lehigh University Libraries, "Beyond Steel" · Pennsylvania Historical and Museum Commission markers (Bethlehem Steel, Grey beam, 1910 strike) · Pension Benefit Guaranty Corporation (Dec 2002) · U.S. Census Bureau (2020) · Library of Congress (Walker Evans; FSA/OWI) · Historic Bethlehem · Cleveland-Cliffs (Burns Harbor)
@@ -82,5 +84,6 @@ Philip Murray, V.P. United Mine Workers LCCN2016878245 — Harris &amp; Ewing, p
 Wind Creek Bethlehem entrance, Nov. 2023 — Mr. Matté (if there is an issue with this image, contact me using this image's Commons talk page, my Commons user talk page, or my English Wikipedia user talk page; I'll know about it a lot faster) (CC BY 4.0) https://commons.wikimedia.org/wiki/File:Wind_Creek_Bethlehem_entrance,_Nov._2023.jpg
 Women workers leaving the Republic Steel plant. 8d17844v — Marjory Collins (Public domain) https://commons.wikimedia.org/wiki/File:Women_workers_leaving_the_Republic_Steel_plant._8d17844v.jpg
 Roll call pictures: from Episodes 1–9, credited in those episodes' descriptions.
+Thumbnails: Golden Gate Bridge at dusk — Carol M. Highsmith, Library of Congress (public domain); the furnaces at night — Jack from Leesport (CC BY-SA 2.0); graveyard and steel mill — Walker Evans, 1935, Library of Congress (public domain).
 
 MUSIC: original score. Narration voice: AI (ElevenLabs).

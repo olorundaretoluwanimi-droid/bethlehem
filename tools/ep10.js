@@ -79,6 +79,11 @@ function sMapUS(t, s) {   // the U.S.: Bethlehem, then the steel's routes to its
       const lb = seg(l, a0 + (r.dur || 1.4), a0 + (r.dur || 1.4) + .4), lx = px + (r.lx ?? 20), ly = py + (r.ly ?? -14), al = r.al || 'left';
       (r.labels || [r.label]).forEach((tx, j) => { const kk = seg(l, a0 + (r.dur || 1.4) + j * (r.step ?? .5), a0 + (r.dur || 1.4) + j * (r.step ?? .5) + .4);
         txt(tx, lx, ly + j * 40, { s: 28, f: 'Mono', w: 600, ls: 1, c: C.cream, al, a: kk * lb, sh: 'rgba(0,0,0,.95)', id: 'rl' + i + '_' + j }); });
+      (r.pics || []).forEach((pc, j) => { const k0 = a0 + (r.dur || 1.4) + j * (r.step ?? .5), kk = seg(l, k0, k0 + .5); if (kk <= 0 || !IM[pc.img]) return;
+        const sc = lerp(.85, 1, eo(kk)), cxp = pc.x + pc.w / 2, cyp = pc.y + pc.h / 2; x.save(); x.globalAlpha = kk; x.translate(cxp, cyp); x.scale(sc, sc); x.rotate((j % 2 ? 1.5 : -1.5) * Math.PI / 180);
+        x.shadowColor = 'rgba(0,0,0,.75)'; x.shadowBlur = 24; x.fillStyle = '#efe6d2'; x.fillRect(-pc.w / 2 - 8, -pc.h / 2 - 8, pc.w + 16, pc.h + 16); x.shadowBlur = 0;
+        cover(IM[pc.img], -pc.w / 2, -pc.h / 2, pc.w, pc.h, { grade: 'm', still: 1 }); x.restore();
+        if (REC && kk > .5) REC.push({ id: 'pic' + i + '_' + j, text: pc.img, x0: pc.x - 8, y0: pc.y - 8, x1: pc.x + pc.w + 8, y1: pc.y + pc.h + 8 }); });
       if (r.year) txt(String(r.year), lx, ly - 36, { s: 30, f: 'Mono', w: 600, c: C.red, al, a: lb, sh: 'rgba(0,0,0,.95)', id: 'ry' + i }); } });
   dot(bx, by, seg(l, .3, .6), '#F1E7D3', 10, seg(l, .3, 1.2));
   txt('BETHLEHEM', bx + (s.bl?.[0] ?? 18), by + (s.bl?.[1] ?? 40), { s: 26, f: 'Mono', w: 600, ls: 3, c: C.cream, al: s.bal || 'left', a: seg(l, .4, .9), sh: 'rgba(0,0,0,.95)', id: 'mbeth' });
@@ -131,9 +136,9 @@ function sBeam(t, s) {
   x.strokeStyle = '#2a2420'; x.lineWidth = 3; hair(380, bot, 380, bot + 130, '#2a2420', 3); x.fillStyle = '#3a3128'; x.beginPath(); x.arc(380, bot + 150, 22, 0, 7); x.fill();
   for (let i = 0; i < 3; i++) { x.fillStyle = ['#1d1712', '#211913', '#19140f'][i]; x.beginPath(); x.moveTo(1500 + i * 70, bot); x.lineTo(1470 + i * 70, bot + 260); x.lineTo(1560 + i * 70, bot + 270); x.closePath(); x.fill(); }
   // flashlight spot: centre moves along the beam; light reveals the raised letters (lit top edges)
-  const sp = s.sweep ? lerp(s.sweep[0], s.sweep[1], eio(seg(l, s.sweepAt?.[0] ?? .3, s.sweepAt?.[1] ?? (s.t1 - s.t0)))) : (s.spot ?? -1);
+  const swk = eio(seg(l, s.sweepAt?.[0] ?? .3, s.sweepAt?.[1] ?? s.sweepEnd ?? (s.t1 - s.t0))), sp = s.sweep ? lerp(s.sweep[0], s.sweep[1], swk) : (s.spot ?? -1);
   if (sp > -1) {
-    const cx = sp, cy = LY - 40, r = s.r || 330;
+    const cx = sp, cy = LY - 40, r = Array.isArray(s.r) ? lerp(s.r[0], s.r[1], swk) : (s.r || 330);
     x.save(); x.globalCompositeOperation = 'lighter'; const gl = x.createRadialGradient(cx, cy, 10, cx, cy, r);
     gl.addColorStop(0, 'rgba(255,236,200,.55)'); gl.addColorStop(.5, 'rgba(255,220,170,.22)'); gl.addColorStop(1, 'rgba(255,220,170,0)'); x.fillStyle = gl; x.fillRect(cx - r, cy - r, r * 2, r * 2); x.restore();
     x.save(); x.beginPath(); x.arc(cx, cy, r * .85, 0, 7); x.clip(); x.font = '700 120px Sans'; x.letterSpacing = '14px'; x.textAlign = 'center';
@@ -255,7 +260,7 @@ const TOWNS = [ { id: 'kannapolis', line: 'r02', ep: 1, img: 'roll_kannapolis', 
   { id: 'flint', line: 'r04', ep: 3, img: 'roll_flint', name: 'FLINT', lx: 18, ly: 8 }, { id: 'sears', line: 'r05', ep: 4, img: 'roll_sears', name: 'CHICAGO', lx: 0, ly: 44, al: 'center' },
   { id: 'rochester', line: 'r06', ep: 5, img: 'roll_rochester', name: 'ROCHESTER', lx: -18, ly: -10, al: 'right' }, { id: 'youngstown', line: 'r07', ep: 6, img: 'roll_youngstown', name: 'YOUNGSTOWN', lx: -18, ly: 8, al: 'right' },
   { id: 'kenosha', line: 'r08', ep: 7, img: 'roll_kenosha', name: 'KENOSHA', lx: -18, ly: -6, al: 'right' }, { id: 'bloomington', also: 'springfield', line: 'r09', ep: 8, img: 'roll_zenith', name: 'BLOOMINGTON', lx: 18, ly: 8, name2: 'SPRINGFIELD' },
-  { id: 'schenectady', line: 'r10', ep: 9, img: 'roll_schenectady', name: 'SCHENECTADY', lx: 18, ly: -8 }, { id: 'beth', line: 'r11', ep: 10, img: 'night11', name: 'BETHLEHEM', lx: 18, ly: 30 } ];
+  { id: 'schenectady', line: 'r10', ep: 9, img: 'roll_schenectady', name: 'SCHENECTADY', lx: 18, ly: -8 }, { id: 'beth', line: 'r11', ep: 10, img: 'c_night11', name: 'BETHLEHEM', lx: 18, ly: 30 } ];
 function sRoll(t, s) {
   const l = t - s.t0, P = proj(Object.assign({}, VEAST, s.view || {})), LT = FILM.lineT || {};
   usShape(P, { a: 1 }); let cur = null;
